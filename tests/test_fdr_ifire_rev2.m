@@ -136,8 +136,9 @@ classdef test_fdr_ifire_rev2 < matlab.unittest.TestCase
             % points on each side, in dB per decade (C#
             % DetermineDeltaFForZeroAttenuation). Receiver above: 3 dB at
             % 0.25 MHz, 20 dB at 0.5 MHz, slope 17/log10(2) = 56.47
-            % dB/decade, so 0 dB at 0.25*10^(-3/56.47) = 0.2208 MHz.
-            % Emission: 3 dB at 0.5, 20 dB at 1: 0 dB at 0.4416 MHz.
+            % dB/decade, so 0 dB at 0.25*10^(-3/56.47) = 0.25*0.8849 =
+            % 0.2212 MHz. Emission: 3 dB at 0.5, 20 dB at 1: 0 dB at
+            % 0.4424 MHz.
             % With flat 0 dB passbands written out, the result must match.
             df = [0; 0.3; -0.3; 2];
             o = fdr_ifire_rev2([-10 -1 -0.5 0 0.5 1 10], [60 20 3 0 3 20 60], ...
@@ -146,7 +147,7 @@ classdef test_fdr_ifire_rev2 < matlab.unittest.TestCase
             zr = 0.25*10^(-3/(17/log10(2)));
             p = fdr_ifire_rev2([-10 -1 -0.5 -zt 0 zt 0.5 1 10], [60 20 3 0 0 0 3 20 60], ...
                 [-5 -0.5 -0.25 -zr 0 zr 0.25 0.5 5], [60 20 3 0 0 0 3 20 60], df);
-            testCase.verifyEqual(zt, 0.4416, AbsTol=1e-4);
+            testCase.verifyEqual(zt, 0.4424, AbsTol=1e-4);
             testCase.verifyEqual(o.avg_irl_db, p.avg_irl_db, AbsTol=1e-9);
         end
 
