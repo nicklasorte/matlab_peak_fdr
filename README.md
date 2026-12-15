@@ -1,7 +1,7 @@
 # matlab_peak_fdr
 
 MATLAB functions for average and peak frequency dependent rejection (FDR) of
-pulsed radar interference. `fdr_ifire_rev1` ports the average and peak
+pulsed radar interference. `fdr_ifire_rev2` ports the average and peak
 interference rejection loss (IRL) method of the IFIRE C# library: curves in
 dB per decade of frequency offset, section-by-section integration, and peak
 IRL for unmodulated pulse and linear FM chirp transmitters.
@@ -19,7 +19,7 @@ tx_a = [ 60 20    3  0 0 0   3 20 60];   % attenuation below peak (dB, positive)
 rx_f = [-8 -0.8 -0.5 -0.4 0 0.4 0.5 0.8 8];
 rx_a = [70   20    3    0 0   0   3  20 70];
 
-o = fdr_ifire_rev1(tx_f, tx_a, rx_f, rx_a, (-30:30)', ...
+o = fdr_ifire_rev2(tx_f, tx_a, rx_f, rx_a, (-30:30)', ...
     waveform="radar", pulse_width_us=10, prf_pps=1000);
 
 o.avg_irl_db     % average FDR (dB) at each separation
@@ -36,10 +36,14 @@ curves.
 | --- | --- |
 | `tx_f_mhz`, `tx_att_db` | Emission curve: offsets (MHz) in any order, two-sided, with a 0 MHz point and points on both sides; attenuation below the peak (dB, 0 or more) |
 | `rx_f_mhz`, `rx_att_db` | Selectivity curve, same rules |
-| `delta_f_mhz` | Separations (MHz), signed: receiver tuned frequency minus transmitter tuned frequency |
+| `delta_f_mhz` | Separations (MHz), signed: **transmitter tuned frequency minus receiver tuned frequency**. Curve offsets are frequency minus tuned frequency, and the selectivity curve is read at f + Δf, as in IFIRE. Positive Δf puts the receiver below the transmitter. |
 
-Both curves need their 3 dB points on the curve (the 3 dB bandwidth sets
-the energy split used for peak FDR). Neither curve has a noise floor: past
+Curve set-up follows IFIRE. When each side of a curve falls monotonically
+toward 0 MHz, the function adds the 0 dB points (extrapolated from the two
+innermost sloped points on each side) and the 3 dB points (interpolated in
+dB per decade, or extrapolated with the roll-offs). A curve that isn't
+monotone needs an explicit 3 dB point; a curve with no 3 dB bandwidth is an
+error. The 3 dB bandwidths set the energy split used for peak FDR. Neither curve has a noise floor: past
 its last point each curve keeps falling at its roll-off, so FDR keeps
 growing with separation. To model a floor, add the floor points to the
 curve yourself.
@@ -51,7 +55,7 @@ curve yourself.
 | `prf_pps` | `NaN` | Pulse repetition frequency (pulses per second); required for `radar` and `chirp` |
 | `chirp_shift_mhz` | `0` | Chirp frequency shift (MHz); 0 or less uses the emission 3 dB bandwidth |
 | `spectral_bound` | `true` | Halve the on-tune energy in the unmodulated-pulse peak formula (IFIRE spectral upper bound option) |
-| `tx_rolloff_db_dec`, `rx_rolloff_db_dec` | outer two points | `[left right]` roll-offs (dB per decade, positive) past the curve ends; default is the slope of the two outermost points on each side, at most 120 dB per decade |
+| `tx_rolloff_db_dec`, `rx_rolloff_db_dec` | outer two points | `[left right]` roll-offs (dB per decade, above 0) past the curve ends; default is the slope of the two outermost points on each side, at most 120 dB per decade |
 
 ## Output fields
 
@@ -64,7 +68,7 @@ curve yourself.
 | `on_energy`, `off_energy` | Linear on-tune and off-tune energy split at each separation |
 | `tx_bw3_mhz`, `rx_bw3_mhz` | 3 dB bandwidths (MHz) |
 | `tx_norm_power_db` | Emission curve power, integrated one decade past each end (dB) |
-| `duty_cycle_in_db` | Input duty cycle, 10·log10(pulse width × PRF) (dB); 0 for `"none"` |
+| `duty_cycle_in_db` | Input duty cycle, 10·log10(pulse width (µs) × PRF / 10⁶) (dB); 0 for `"none"` |
 | `tx_rolloff_db_dec`, `rx_rolloff_db_dec` | Roll-offs used |
 
 FDR is a positive loss in dB. Subtract it from the co-channel interference:
@@ -75,10 +79,25 @@ I = P + G − L − FDR(Δf). Use peak FDR with peak transmit power.
 Errors use the `fdr337:` prefix:
 
 - `fdr337:ifireCurve`: a curve has too few points, a repeated offset, no
-  0 MHz point, points on one side only, a negative attenuation, a bad
-  roll-off, or no 3 dB bandwidth.
+  0 MHz point, points on one side only, a negative attenuation, a roll-off
+  that isn't above 0, or no 3 dB bandwidth.
 - `fdr337:ifireWaveform`: `radar` or `chirp` without a positive pulse width
-  and PRF.
+  and PRF, or with a chirp shift that isn't finite.
+
+## Versions
+
+| Function | Status |
+| --- | --- |
+| `fdr_ifire_rev2` | Current. Use this one. |
+| `fdr_ifire_rev1` | Superseded. Kept unchanged so earlier results can be reproduced. Its help text states the sign of Δf backwards, it doesn't add 0 dB points to curves without a flat passband, and it returns NaN for a 10 dB/decade segment. See `reviews/red-team/2026-12-15-peak-fdr.md`. |
+
+## Speed
+
+`fdr_ifire_rev2` integrates every section of every separation in one
+vectorized pass. On 601 separations with 9-point curves it runs in about
+0.01 s, 6 to 8 times faster than `fdr_ifire_rev1`. Curves whose points next
+to 0 MHz aren't flat take a per-separation path, which is slower but gives
+the same result.
 
 ## Method
 
@@ -91,10 +110,12 @@ what isn't ported, and how the tests check the code.
 run_all_tests
 ```
 
-`tests/test_fdr_ifire_rev1.m` checks the average FDR against an independent
+`tests/test_fdr_ifire_rev2.m` checks the average FDR against an independent
 `integral()` oracle of the same curve model, a flat-top bandwidth ratio,
-symmetry, the energy split, the peak rules, and the errors. Test curves are
-synthetic.
+symmetry, the energy split, closed forms for the radar and chirp peak rules,
+the 0 dB point insertion, the 10 dB/decade limit, the sign of Δf, the errors,
+and that rev2 matches rev1 where rev2's fixes don't apply.
+`tests/test_fdr_ifire_rev1.m` keeps rev1's tests. Test curves are synthetic.
 
 ## Requirements
 
