@@ -11,8 +11,9 @@ method). **Public repository: public and cleared material only.**
    bump the pin.
 2. Call `setup_peak_fdr_rev1()` once per session.
 3. Call
-   `fdr_ifire_rev1(tx_f_mhz, tx_att_db, rx_f_mhz, rx_att_db, delta_f_mhz, Name=Value)`.
-   Pass every separation in one call.
+   `fdr_ifire_rev2(tx_f_mhz, tx_att_db, rx_f_mhz, rx_att_db, delta_f_mhz, Name=Value)`.
+   Pass every separation in one call; the function is vectorized over
+   separations. `fdr_ifire_rev1` is superseded; don't use it for new work.
 4. Read `README.md` for the inputs, options, and outputs, and
    `docs/METHOD.md` for the equations.
 
@@ -23,19 +24,23 @@ method). **Public repository: public and cleared material only.**
   one-sided curve into a two-sided one, mirror it:
   `f = [-off; flipud(off(1:end-1))]`, `a = [att; flipud(att(1:end-1))]`.
 - Attenuations are positive dB below the peak, 0 dB in the passband.
-- Include the 3 dB points and a flat 0 dB passband on both sides of 0 MHz.
-  A segment that touches 0 MHz is flat in this model.
-- `delta_f_mhz` is signed: receiver tuned frequency minus transmitter tuned
-  frequency. For a required separation on both sides, take the smaller FDR
-  of +Δf and −Δf.
+- Monotone curves (falling toward 0 MHz on both sides) get their 0 dB and
+  3 dB points added, as IFIRE does. Other curves need an explicit 3 dB
+  point.
+- `delta_f_mhz` is signed: **transmitter tuned frequency minus receiver
+  tuned frequency** (the selectivity curve is read at f + Δf). Positive Δf
+  puts the receiver below the transmitter. For an asymmetric curve, a
+  directed link budget must use the sign that matches its geometry. For a
+  required separation on both sides, take the smaller FDR of +Δf and −Δf.
 - Choose `waveform`: `"radar"` for an unmodulated pulse, `"chirp"` for
   linear FM (give `chirp_shift_mhz`), `"none"` for average only. Pulse width
   is in µs and PRF in pulses per second.
 - Use `peak_irl_db` with peak transmit power, `avg_irl_db` with average
   power.
-- Pass `tx_rolloff_db_dec`/`rx_rolloff_db_dec` when the source gives
-  roll-offs; otherwise the outer two points set them (at most 120 dB per
-  decade).
+- Pass `tx_rolloff_db_dec`/`rx_rolloff_db_dec` (above 0 dB per decade) when
+  the source gives roll-offs; otherwise the outer two points set them (at
+  most 120 dB per decade).
+- Neither curve has a noise floor.
 - Errors use the `fdr337:` prefix. Catch by identifier.
 
 ## Rules for changing this repo
@@ -62,9 +67,13 @@ method). **Public repository: public and cleared material only.**
 
 | Path | Contents |
 | --- | --- |
-| `src/fdr_ifire_rev1.m` | Average and peak FDR |
-| `tests/test_fdr_ifire_rev1.m` | Oracle, closed-form, peak-rule, and error tests |
+| `src/fdr_ifire_rev2.m` | Average and peak FDR (current, vectorized) |
+| `src/fdr_ifire_rev1.m` | Superseded; kept for reproducibility |
+| `tests/test_fdr_ifire_rev2.m` | Oracle, closed-form, peak-rule, red team, and rev1-regression tests |
+| `tests/test_fdr_ifire_rev1.m` | rev1's tests |
 | `examples/example_peak_fdr_rev1.m` | Runnable example with synthetic curves |
-| `docs/METHOD.md` | Curve model, integration, peak rules, checks |
+| `docs/METHOD.md` | Curve model, integration, peak rules, vectorization, checks |
+| `reviews/red-team/` | Red team reviews |
 | `setup_peak_fdr_rev1.m` | Adds `src/` to the path |
 | `run_all_tests.m` | Runs the suite and errors on any failure |
+| `.github/workflows/matlab-tests.yml` | CI: runs `run_all_tests` on R2025b |

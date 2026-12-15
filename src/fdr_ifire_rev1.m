@@ -1,6 +1,15 @@
 function out = fdr_ifire_rev1(tx_f_mhz, tx_att_db, rx_f_mhz, rx_att_db, delta_f_mhz, opts)
 %FDR_IFIRE_REV1 Average and peak interference rejection loss (IRL), IFIRE method.
 %
+%   SUPERSEDED by fdr_ifire_rev2 (December 15, 2026). rev2 adds IFIRE's
+%   0 dB and 3 dB point insertion for curves without a flat passband, the
+%   10 dB/decade limit, stricter input checks, and vectorization (about
+%   6 to 8 times faster). Its help text also corrects the sign of
+%   delta_f: rev1's code reads the selectivity curve at f + delta_f, so
+%   delta_f is the transmitter minus the receiver tuned frequency, not
+%   the receiver minus the transmitter as written below. Kept unchanged
+%   for reproducibility.
+%
 %   out = fdr_ifire_rev1(tx_f_mhz, tx_att_db, rx_f_mhz, rx_att_db,
 %       delta_f_mhz, Name=Value)
 %
