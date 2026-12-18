@@ -81,8 +81,9 @@ for c = 1:size(cases, 1)
             "rx_rolloff_db_dec", [20*np 20*np]};
         o_on = fdr_ifire_rev2(tx_f, tx_a, rx_f, rx_a, df, args{:});
         o_off = fdr_ifire_rev2(tx_f, tx_a, rx_f, rx_a, df, args{:}, "spectral_bound", false);
-        rows(end + 1, :) = {name, df, fdr_sim, o_on.avg_irl_db, pfdr_sim, ...
-            o_on.peak_irl_db, o_off.peak_irl_db, o_on.tx_bw3_mhz}; %#ok<AGROW>
+        row = {name, df, fdr_sim, o_on.avg_irl_db, pfdr_sim, ...
+            o_on.peak_irl_db, o_off.peak_irl_db, o_on.tx_bw3_mhz};
+        rows(end + 1, :) = row; %#ok<SAGROW> few cases; size not known ahead
     end
 end
 
