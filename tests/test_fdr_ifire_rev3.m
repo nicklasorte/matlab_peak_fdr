@@ -43,7 +43,7 @@ classdef test_fdr_ifire_rev3 < matlab.unittest.TestCase
                     waveform=w, pulse_width_us=10, prf_pps=1000, chirp_shift_mhz=2, spectral_bound=true);
                 o2 = fdr_ifire_rev2(testCase.tx_f, testCase.tx_a, testCase.rx_f, testCase.rx_a, df, ...
                     waveform=w, pulse_width_us=10, prf_pps=1000, chirp_shift_mhz=2);
-                testCase.verifyEqual(o3.peak_irl_db, o2.peak_irl_db, AbsTol=1e-12, w);
+                testCase.verifyEqual(o3.peak_irl_db, o2.peak_irl_db, "AbsTol", 1e-12, w);
             end
         end
 
@@ -77,7 +77,7 @@ classdef test_fdr_ifire_rev3 < matlab.unittest.TestCase
                 q = r/(r + 1);
                 r_max = 10^(-(70 + 50*log10(t1/8))/10);
                 expected = 10*log10(pn/(sqrt(o.on_energy(k)*br*tau*q) + sqrt(pn*r_max))^2);
-                testCase.verifyEqual(o.peak_irl_db(k), expected, AbsTol=1e-9, sprintf("df = %g", df(k)));
+                testCase.verifyEqual(o.peak_irl_db(k), expected, "AbsTol", 1e-9, sprintf("df = %g", df(k)));
             end
         end
 
@@ -135,7 +135,7 @@ classdef test_fdr_ifire_rev3 < matlab.unittest.TestCase
                 o = fdr_ifire_rev3(tx_f, tx_a, rx_f, rx_a, df, waveform="chirp", ...
                     pulse_width_us=tau, prf_pps=1000, chirp_shift_mhz=bc, rise_time_us=rise, ...
                     fall_time_us=rise, tx_rolloff_db_dec=[40 40], rx_rolloff_db_dec=[20*np 20*np]);
-                testCase.verifyEqual(o.peak_irl_db, sim, AbsTol=3, sprintf("case %d", k));
+                testCase.verifyEqual(o.peak_irl_db, sim, "AbsTol", 3, sprintf("case %d", k));
             end
         end
 
@@ -147,7 +147,7 @@ classdef test_fdr_ifire_rev3 < matlab.unittest.TestCase
                 [sim, tx_f, tx_a, rx_f, rx_a] = pfdrsim(1, 0.01, 0, 10, 4, df);
                 o = fdr_ifire_rev3(tx_f, tx_a, rx_f, rx_a, df, waveform="radar", ...
                     pulse_width_us=1, prf_pps=1000, tx_rolloff_db_dec=[40 40], rx_rolloff_db_dec=[80 80]);
-                testCase.verifyEqual(o.peak_irl_db, sim, AbsTol=1.5, sprintf("df = %g", df));
+                testCase.verifyEqual(o.peak_irl_db, sim, "AbsTol", 1.5, sprintf("df = %g", df));
             end
         end
     end
