@@ -11,9 +11,11 @@ method). **Public repository: public and cleared material only.**
    bump the pin.
 2. Call `setup_peak_fdr_rev1()` once per session.
 3. Call
-   `fdr_ifire_rev2(tx_f_mhz, tx_att_db, rx_f_mhz, rx_att_db, delta_f_mhz, Name=Value)`.
+   `fdr_ifire_rev3(tx_f_mhz, tx_att_db, rx_f_mhz, rx_att_db, delta_f_mhz, Name=Value)`.
    Pass every separation in one call; the function is vectorized over
-   separations. `fdr_ifire_rev1` is superseded; don't use it for new work.
+   separations. `fdr_ifire_rev2` and `fdr_ifire_rev1` are superseded; don't
+   use them for new work. To reproduce the C# tool, call rev3 with
+   `spectral_bound=true`.
 4. Read `README.md` for the inputs, options, and outputs, and
    `docs/METHOD.md` for the equations.
 
@@ -34,7 +36,9 @@ method). **Public repository: public and cleared material only.**
   required separation on both sides, take the smaller FDR of +Δf and −Δf.
 - Choose `waveform`: `"radar"` for an unmodulated pulse, `"chirp"` for
   linear FM (give `chirp_shift_mhz`), `"none"` for average only. Pulse width
-  is in µs and PRF in pulses per second.
+  is in µs and PRF in pulses per second. For chirp, give `rise_time_us` and
+  `fall_time_us` when known (default τ/10).
+- Leave `spectral_bound` false (the default) unless reproducing rev2.
 - Use `peak_irl_db` with peak transmit power, `avg_irl_db` with average
   power.
 - Pass `tx_rolloff_db_dec`/`rx_rolloff_db_dec` (above 0 dB per decade) when
@@ -67,13 +71,16 @@ method). **Public repository: public and cleared material only.**
 
 | Path | Contents |
 | --- | --- |
-| `src/fdr_ifire_rev2.m` | Average and peak FDR (current, vectorized) |
+| `src/fdr_ifire_rev3.m` | Average and peak FDR (current, vectorized) |
+| `src/fdr_ifire_rev2.m` | Superseded; IFIRE peak rules, kept for reproducibility |
 | `src/fdr_ifire_rev1.m` | Superseded; kept for reproducibility |
+| `tests/test_fdr_ifire_rev3.m` | rev3 peak changes, rev2 regression, time-domain simulation checks |
 | `tests/test_fdr_ifire_rev2.m` | Oracle, closed-form, peak-rule, red team, and rev1-regression tests |
 | `tests/test_fdr_ifire_rev1.m` | rev1's tests |
 | `examples/example_peak_fdr_rev1.m` | Runnable example with synthetic curves |
 | `docs/METHOD.md` | Curve model, integration, peak rules, vectorization, checks |
 | `reviews/red-team/` | Red team reviews |
+| `reviews/paper-check/` | Check against the source papers and a time-domain simulation |
 | `setup_peak_fdr_rev1.m` | Adds `src/` to the path |
 | `run_all_tests.m` | Runs the suite and errors on any failure |
 | `.github/workflows/matlab-tests.yml` | CI: runs `run_all_tests` on R2025b |

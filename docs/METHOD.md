@@ -1,8 +1,9 @@
 # Method
 
-`fdr_ifire_rev2` ports the average and peak interference rejection loss
+`fdr_ifire_rev3` ports the average and peak interference rejection loss
 (IRL) of the IFIRE C# library (classes AvgIRL, IntegrationSectionData,
-SpectrumCurve, and PeakIRL). IRL and FDR mean the same here: transmitter
+SpectrumCurve, and PeakIRL). Its peak rules follow the source papers where
+IFIRE departs from them (see [rev3 changes](#rev3-changes)). IRL and FDR mean the same here: transmitter
 power over the power that reaches the receiver, in dB.
 
 ## Curve model
@@ -63,8 +64,8 @@ Br is the receiver 3 dB bandwidth (MHz) and τ the pulse width (µs).
 - If Br·τ < 2: peak = average + OTR.
 - Otherwise, for |Δf| > Br/2:
   `peak = max(IRL(±Br/2), Pnorm − 10·log10((sqrt(E_on·Br·τ/2) + sqrt(E_off))²))`,
-  with E_on halved when `spectral_bound` is on, and the sign of ±Br/2 that
-  of Δf. For |Δf| ≤ Br/2, peak = average.
+  with E_on halved when `spectral_bound` is true (default false), and the
+  sign of ±Br/2 that of Δf. For |Δf| ≤ Br/2, peak = average.
 
 **Linear FM chirp (`waveform="chirp"`).** With chirp shift Bc:
 
@@ -73,14 +74,34 @@ Br is the receiver 3 dB bandwidth (MHz) and τ the pulse width (µs).
 - For |Δf| ≤ (Br + Bc)/2: peak = average + 10·log10(max(1/(Br·τ), Bout/Bc)),
   where Bout is the output chirp bandwidth found from the selectivity curve
   3 dB above its lowest point in the band.
-- Beyond that, with a rise time of τ/10, the ratio of the unmodulated-pulse
-  spectrum at the two band edges gives q = ratio/(ratio + 1), and
+- Beyond that, the energy ratio R_E of the two edge impulses
+  (JSC-TN-95-003 Eq. 3-8) gives q = R_E/(R_E + 1). Its breakpoint is
+  1/(πδ), with δ = 2·δr·δf/(δr + δf) from the rise and fall times
+  (default τ/10 each). Then
   `peak = max(IRL_edge, Pnorm − 10·log10((sqrt(E_on·Br·τ·q) + sqrt(Pnorm·rmax))²))`,
   where rmax is the larger of 10^(−r1/10) and 10^(−r2/10), E_on is halved
-  when Br·τ > 1, and IRL_edge is the adjusted IRL at ±(Br + Bc)/2.
+  when `spectral_bound` is true and Br·τ > 1, and IRL_edge is the adjusted
+  IRL at ±(Br + Bc)/2.
 - Peak is capped at average − 10·log10(τ·PRF/10⁶).
 
 Peak IRL is floored at 0 dB for both waveforms.
+
+## rev3 changes
+
+`fdr_ifire_rev2` halves the on-tune energy in the chirp formula whenever
+Br·τ > 1, and in the radar formula by default (`spectral_bound=true`). The
+source papers don't: JSC-TN-95-003 Eq. 3-5 and 3-13 and RADCOM Eq. 4-19 and
+4-27 use the on-tune energy as is. The papers' spectral-bound correction ψ
+(ECAC-TN-86-007 Eq. 4-17 to 4-19) applies to average FDR. Against a
+time-domain simulation, the halving makes peak FDR 1 to 5 dB too high.
+
+`fdr_ifire_rev3` halves only when `spectral_bound` is true, defaults it to
+false, and takes the pulse rise and fall times. `spectral_bound=true` with
+the default rise and fall times reproduces rev2.
+
+Average IRL is unchanged. It has no ψ correction, so with an emission
+bound as input it is 0.2 to 2.3 dB below a simulation off tune
+(conservative).
 
 ## Not ported
 
@@ -93,7 +114,7 @@ Peak IRL is floored at 0 dB for both waveforms.
 ## Vectorization
 
 For each separation, the section boundaries are the emission points, the
-selectivity points minus Δf, and the midpoint. `fdr_ifire_rev2` puts every
+selectivity points minus Δf, and the midpoint. The function puts every
 separation's boundaries in a column of one matrix, so all sections of all
 separations are integrated in one pass. A boundary shared by two sources
 makes a zero-width section with no power, so duplicates don't change the
@@ -111,6 +132,12 @@ per-separation path that inserts the midpoint, as IFIRE does.
   the peak FDR curves written by the C# tool to within the tool's 0.1 dB
   rounding, for both unmodulated pulse and chirp transmitters (rev1 and
   rev2 alike). Those curves aren't in this repository.
+- **Time-domain simulation.** `reviews/paper-check/check_vs_pfdrsim.m`
+  repeats the JSC-TN-95-003 PFDRSIM simulation in base MATLAB. Off tune,
+  rev3 peak FDR is −2.6 to +2.3 dB from it, leaving out points in spectral
+  dips and at 0.7·Br, where rev3 is lower (safe side). rev2 is up to
+  +5.3 dB high (chirp) and +2.5 dB high (unmodulated, Br·τ ≥ 10).
+  `tests/test_fdr_ifire_rev3.m` runs four of these cases.
 - **Mutation check.** Of 13 deliberate single-line errors in rev2, the tests
   catch 11. One is equivalent in the vectorized path (the midpoint
   tolerance; the midpoint is an exact boundary there). The duty-cycle cap is

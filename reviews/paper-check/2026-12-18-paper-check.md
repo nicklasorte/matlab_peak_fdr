@@ -3,6 +3,20 @@
 Date: December 18, 2026. Code checked: `src/fdr_ifire_rev2.m` at commit
 `69957a8`.
 
+## Status
+
+Fixed in `fdr_ifire_rev3` (F1, F2, F6), December 18, 2026. Off tune,
+leaving out spectral dips and the 0.7·Br transition points, rev3 peak FDR
+is −2.6 to +2.3 dB from the simulation. F3, F4, F5, and F7 are
+documented and left as they are. `check_vs_pfdrsim` now prints rev2 and
+rev3 errors side by side.
+
+| Finding | rev3 |
+| --- | --- |
+| F1 chirp halving | Halves only when `spectral_bound` is true. Off tune: −0.5 to +2.3 dB (rev2: +1.9 to +5.3 dB) |
+| F2 radar default | `spectral_bound` defaults to false. Br·τ ≥ 10, Δf ≥ Br: −0.9 to −0.5 dB (rev2: +1.3 to +2.5 dB) |
+| F6 rise time | `rise_time_us` and `fall_time_us` options; δ = 2·δr·δf/(δr + δf) |
+
 ## Summary
 
 The port follows the published average and peak FDR equations, with two
