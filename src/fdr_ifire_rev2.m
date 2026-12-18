@@ -4,6 +4,12 @@ function out = fdr_ifire_rev2(tx_f_mhz, tx_att_db, rx_f_mhz, rx_att_db, delta_f_
 %   out = fdr_ifire_rev2(tx_f_mhz, tx_att_db, rx_f_mhz, rx_att_db,
 %       delta_f_mhz, Name=Value)
 %
+%   SUPERSEDED by fdr_ifire_rev3. Kept unchanged so results can be
+%   reproduced against the C# tool. rev2's peak FDR halves the on-tune
+%   energy (chirp always when Br*tau > 1; radar by default), which makes
+%   it 1 to 5 dB too high against a time-domain simulation. See
+%   reviews/paper-check/2026-12-18-paper-check.md.
+%
 %   A MATLAB port of the average and peak IRL (FDR) calculation in the
 %   IFIRE C# library (classes AvgIRL, IntegrationSectionData, SpectrumCurve
 %   and PeakIRL). It is a second FDR method beside fdr_sm337_vec_rev1, for

@@ -1,8 +1,22 @@
 function out = fdr_ifire_rev3(tx_f_mhz, tx_att_db, rx_f_mhz, rx_att_db, delta_f_mhz, opts)
-%FDR_IFIRE_REV2 Average and peak interference rejection loss (IRL), IFIRE method.
+%FDR_IFIRE_REV3 Average and peak interference rejection loss (IRL), IFIRE method.
 %
-%   out = fdr_ifire_rev2(tx_f_mhz, tx_att_db, rx_f_mhz, rx_att_db,
+%   out = fdr_ifire_rev3(tx_f_mhz, tx_att_db, rx_f_mhz, rx_att_db,
 %       delta_f_mhz, Name=Value)
+%
+%   rev3 is fdr_ifire_rev2 with three peak FDR changes, from a check
+%   against the source papers and a time-domain simulation
+%   (reviews/paper-check/2026-12-18-paper-check.md). Average IRL is
+%   unchanged.
+%   1. The chirp branch halves the on-tune energy only when
+%      spectral_bound is true. rev2 halved it whenever Br*tau > 1, which
+%      made chirp peak FDR 2 to 5 dB too high.
+%   2. spectral_bound defaults to false. The papers (JSC-TN-95-003
+%      Eq. 3-5 and 3-13, RADCOM Eq. 4-19 and 4-27) use the on-tune energy
+%      as is. Set spectral_bound=true to reproduce rev2 and the C# tool.
+%   3. rise_time_us and fall_time_us set the chirp energy-ratio
+%      breakpoint 1/(pi*delta), delta = 2*rise*fall/(rise + fall)
+%      (JSC-TN-95-003 Eq. 3-9). Default tau/10 each, as in rev2.
 %
 %   A MATLAB port of the average and peak IRL (FDR) calculation in the
 %   IFIRE C# library (classes AvgIRL, IntegrationSectionData, SpectrumCurve
@@ -43,8 +57,13 @@ function out = fdr_ifire_rev3(tx_f_mhz, tx_att_db, rx_f_mhz, rx_att_db, delta_f_
 %   prf_pps          Pulse repetition frequency (pulses per second).
 %   chirp_shift_mhz  Chirp frequency shift (MHz); 0 or less uses the
 %                    emission 3 dB bandwidth, as IFIRE does.
-%   spectral_bound   true (default, as IFIRE's IRCAS driver sets it):
-%                    halve the on-tune energy in the radar peak formula.
+%   spectral_bound   false (default): use the on-tune energy as is.
+%                    true: halve it in the radar and chirp peak formulas
+%                    (chirp only when Br*tau > 1), as IFIRE's IRCAS
+%                    driver does; this reproduces rev2.
+%   rise_time_us, fall_time_us
+%                    Pulse rise and fall times (us), for the chirp
+%                    energy ratio. Default: pulse_width_us/10 each.
 %   tx_rolloff_db_dec, rx_rolloff_db_dec
 %                    [left right] roll-offs (dB/decade, positive). Default:
 %                    the slope of the two outermost points on each side,
@@ -79,11 +98,11 @@ function out = fdr_ifire_rev3(tx_f_mhz, tx_att_db, rx_f_mhz, rx_att_db, delta_f_
 %   are vectorized.
 %
 %   Example
-%     o = fdr_ifire_rev2([-10 -1 -0.5 -0.4 0 0.4 0.5 1 10], [60 20 3 0 0 0 3 20 60], ...
+%     o = fdr_ifire_rev3([-10 -1 -0.5 -0.4 0 0.4 0.5 1 10], [60 20 3 0 0 0 3 20 60], ...
 %         [-5 -0.5 -0.25 -0.2 0 0.2 0.25 0.5 5], [60 20 3 0 0 0 3 20 60], 0:1:20, ...
 %         waveform="radar", pulse_width_us=1, prf_pps=1000);
 %
-%   See also setup_peak_fdr_rev1, fdr_sm337_vec_rev1 (FDR_itu_337).
+%   See also setup_peak_fdr_rev1, fdr_ifire_rev2, fdr_sm337_vec_rev1 (FDR_itu_337).
 
 arguments
     tx_f_mhz (:,1) double {mustBeFinite}
@@ -95,7 +114,9 @@ arguments
     opts.pulse_width_us (1,1) double = NaN
     opts.prf_pps (1,1) double = NaN
     opts.chirp_shift_mhz (1,1) double = 0
-    opts.spectral_bound (1,1) logical = true
+    opts.spectral_bound (1,1) logical = false
+    opts.rise_time_us (1,1) double = NaN
+    opts.fall_time_us (1,1) double = NaN
     opts.tx_rolloff_db_dec (1,:) double = []
     opts.rx_rolloff_db_dec (1,:) double = []
 end
@@ -108,6 +129,15 @@ if opts.waveform ~= "none"
     end
     if ~isfinite(opts.chirp_shift_mhz)
         error("fdr337:ifireWaveform", "chirp_shift_mhz must be finite (0 or less uses the emission 3 dB bandwidth).");
+    end
+    for edge = ["rise_time_us", "fall_time_us"]
+        v = opts.(edge);
+        if ~isnan(v) && ~(isfinite(v) && v > 0)
+            error("fdr337:ifireWaveform", "%s must be above 0 and finite (leave it unset for pulse_width_us/10).", edge);
+        end
+        if isnan(v)
+            opts.(edge) = opts.pulse_width_us/10;
+        end
     end
 end
 
@@ -167,7 +197,8 @@ else    % chirp
     r2 = att_at(rx, t2);
     df_max = max(abs(t1), abs(t2));
     df_min = min(abs(t1), abs(t2));
-    bp = 1/(pi*pw/10);
+    delta = 2*opts.rise_time_us*opts.fall_time_us/(opts.rise_time_us + opts.fall_time_us);
+    bp = 1/(pi*delta);    % JSC-TN-95-003 Eq. 3-8, 3-9
     ratio = (df_max./df_min).^4;
     b1 = df_min <= bp & df_max <= bp;
     b2 = df_min <= bp & df_max > bp;
@@ -176,7 +207,7 @@ else    % chirp
     q = ratio./(ratio + 1);
     r_max = max(10.^(-r1/10), 10.^(-r2/10));
     on = max(on_e(k), 1e-36);
-    if br*pw > 1
+    if opts.spectral_bound && br*pw > 1    % rev2 halved here regardless
         on = on/2;
     end
     p_out = (sqrt(on*br*pw.*q) + sqrt(pnorm_w*r_max)).^2;
