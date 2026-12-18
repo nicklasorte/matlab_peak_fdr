@@ -13,7 +13,7 @@ rev3 errors side by side.
 
 | Finding | rev3 |
 | --- | --- |
-| F1 chirp halving | Halves only when `spectral_bound` is true. Off tune: −0.5 to +2.3 dB (rev2: +1.9 to +5.3 dB) |
+| F1 chirp halving | Halves only when `spectral_bound` is true. Off tune: −0.5 to +2.3 dB (rev2: +2.1 to +5.3 dB) |
 | F2 radar default | `spectral_bound` defaults to false. Br·τ ≥ 10, Δf ≥ Br: −0.9 to −0.5 dB (rev2: +1.3 to +2.5 dB) |
 | F6 rise time | `rise_time_us` and `fall_time_us` options; δ = 2·δr·δf/(δr + δf) |
 
