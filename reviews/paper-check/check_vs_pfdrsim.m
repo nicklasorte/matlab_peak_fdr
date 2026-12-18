@@ -3,7 +3,9 @@
 %   Reproduces the PFDRSIM simulation of JSC-TN-95-003 (Benoit and
 %   Wheeler, 1995), Table 4-1: a trapezoidal pulse, unmodulated or linear
 %   FM, through an np-pole Butterworth filter. The simulated FDR and peak
-%   FDR are the reference; fdr_ifire_rev2 is the model under test.
+%   FDR are the reference. It compares fdr_ifire_rev2 (default options,
+%   as the C# tool) and fdr_ifire_rev3 (default options, with the pulse's
+%   rise and fall times).
 %
 %   Base MATLAB only. The analog Butterworth filter is applied in the
 %   frequency domain from its poles (no Signal Processing Toolbox).
@@ -81,18 +83,20 @@ for c = 1:size(cases, 1)
             "rx_rolloff_db_dec", [20*np 20*np]};
         o_on = fdr_ifire_rev2(tx_f, tx_a, rx_f, rx_a, df, args{:});
         o_off = fdr_ifire_rev2(tx_f, tx_a, rx_f, rx_a, df, args{:}, "spectral_bound", false);
+        o_3 = fdr_ifire_rev3(tx_f, tx_a, rx_f, rx_a, df, args{:}, "rise_time_us", rise, "fall_time_us", rise);
         row = {name, df, fdr_sim, o_on.avg_irl_db, pfdr_sim, ...
-            o_on.peak_irl_db, o_off.peak_irl_db, o_on.tx_bw3_mhz};
+            o_on.peak_irl_db, o_off.peak_irl_db, o_3.peak_irl_db};
         rows(end + 1, :) = row; %#ok<SAGROW> few cases; size not known ahead
     end
 end
 
 results = cell2table(rows, VariableNames=["case", "df_mhz", "fdr_sim", "fdr_code", ...
-    "pfdr_sim", "pfdr_code", "pfdr_code_no_bound", "tx_bw3_mhz"]);
+    "pfdr_sim", "pfdr_rev2", "pfdr_rev2_no_bound", "pfdr_rev3"]);
 results.err_fdr = results.fdr_code - results.fdr_sim;
-results.err_pfdr = results.pfdr_code - results.pfdr_sim;
-results.err_pfdr_no_bound = results.pfdr_code_no_bound - results.pfdr_sim;
+results.err_rev2 = results.pfdr_rev2 - results.pfdr_sim;
+results.err_rev2_no_bound = results.pfdr_rev2_no_bound - results.pfdr_sim;
+results.err_rev3 = results.pfdr_rev3 - results.pfdr_sim;
 shown = results(:, ["case", "df_mhz", "fdr_sim", "err_fdr", "pfdr_sim", ...
-    "err_pfdr", "err_pfdr_no_bound"]);
+    "err_rev2", "err_rev2_no_bound", "err_rev3"]);
 shown{:, 2:end} = round(shown{:, 2:end}, 1);
 disp(shown)

@@ -131,8 +131,8 @@ classdef test_fdr_ifire_rev3 < matlab.unittest.TestCase
             for k = 1:size(cases, 1)
                 c = num2cell(cases(k, :));
                 [tau, rise, bc, br, np, df] = c{:};
-                [sim, tx_f, tx_a, rx_f, rx_a] = pfdrsim(tau, rise, bc, br, np, df);
-                o = fdr_ifire_rev3(tx_f, tx_a, rx_f, rx_a, df, waveform="chirp", ...
+                [sim, s_tx_f, s_tx_a, s_rx_f, s_rx_a] = pfdrsim(tau, rise, bc, br, np, df);
+                o = fdr_ifire_rev3(s_tx_f, s_tx_a, s_rx_f, s_rx_a, df, waveform="chirp", ...
                     pulse_width_us=tau, prf_pps=1000, chirp_shift_mhz=bc, rise_time_us=rise, ...
                     fall_time_us=rise, tx_rolloff_db_dec=[40 40], rx_rolloff_db_dec=[20*np 20*np]);
                 testCase.verifyEqual(o.peak_irl_db, sim, "AbsTol", 3, sprintf("case %d", k));
@@ -144,8 +144,8 @@ classdef test_fdr_ifire_rev3 < matlab.unittest.TestCase
             % default (spectral_bound=true) is 2.1 and 2.5 dB high here;
             % without the halving the error is under 1 dB. Tolerance 1.5 dB.
             for df = [20 40]
-                [sim, tx_f, tx_a, rx_f, rx_a] = pfdrsim(1, 0.01, 0, 10, 4, df);
-                o = fdr_ifire_rev3(tx_f, tx_a, rx_f, rx_a, df, waveform="radar", ...
+                [sim, s_tx_f, s_tx_a, s_rx_f, s_rx_a] = pfdrsim(1, 0.01, 0, 10, 4, df);
+                o = fdr_ifire_rev3(s_tx_f, s_tx_a, s_rx_f, s_rx_a, df, waveform="radar", ...
                     pulse_width_us=1, prf_pps=1000, tx_rolloff_db_dec=[40 40], rx_rolloff_db_dec=[80 80]);
                 testCase.verifyEqual(o.peak_irl_db, sim, "AbsTol", 1.5, sprintf("df = %g", df));
             end
